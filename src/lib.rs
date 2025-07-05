@@ -32,6 +32,21 @@ impl Default for NgramBuilderOptions {
     }
 }
 
+pub fn hash_bigram(bytes: &[u8]) -> u32 {
+    const KMUL1: u64 = 0xc6a4a7935bd1e995;
+    const KMUL2: u64 = 0x0228876a7198b743;
+
+    if bytes.len() < 2 {
+        panic!("Input string must be at least 2 bytes long");
+    }
+
+    let a = (bytes[0] as u64)
+        .wrapping_mul(KMUL1)
+        .wrapping_add((bytes[1] as u64).wrapping_mul(KMUL2));
+
+    (a.wrapping_add(!a >> 47)) as u32
+}
+
 pub struct NgramBuilder;
 
 impl SparseNgramBuilder for NgramBuilder {
@@ -40,16 +55,14 @@ impl SparseNgramBuilder for NgramBuilder {
     /// string. Used by indexing.
     fn build_ngrams(s: &str, mut consumer: impl FnMut(&str) -> ()) -> () {
         struct HashAndPos {
-            hash: u64,
+            hash: u32,
             pos: usize,
         }
 
         let s_bytes = s.as_bytes();
         let mut st: Vec<HashAndPos> = Vec::new();
-        let mut digest = Digest::new(crc_fast::CrcAlgorithm::Crc64Nvme);
         for i in 0..s.len().saturating_sub(1) {
-            digest.update(&s_bytes[i..]);
-            let hash = digest.finalize();
+            let hash = hash_bigram(&s_bytes[i..i + 2]);
             let p = HashAndPos { hash, pos: i };
             // remove from the end until hashes are bigger
             while !st.is_empty() && p.hash > st.last().unwrap().hash {
@@ -62,8 +75,8 @@ impl SparseNgramBuilder for NgramBuilder {
                 }
                 st.pop();
             }
-            if let Some(last) = st.last() {
-                consumer(&s[last.pos..i + 2]);
+            if !st.is_empty() {
+                consumer(&s[st.last().unwrap().pos..i + 2]);
             }
             st.push(p);
         }
@@ -79,17 +92,15 @@ impl SparseNgramBuilder for NgramBuilder {
         ngram_build_options: NgramBuilderOptions,
     ) -> () {
         struct HashAndPos {
-            hash: u64,
+            hash: u32,
             pos: usize,
         }
 
         let s_bytes = s.as_bytes();
         let mut st: VecDeque<HashAndPos> = VecDeque::new();
-        let mut digest = Digest::new(crc_fast::CrcAlgorithm::Crc64Nvme);
         // look at increasing and decreasing sequences
-        for i in 0..s.len().saturating_sub(2) {
-            digest.update(&s_bytes[i..]);
-            let hash = digest.finalize();
+        for i in 0..s.len().saturating_sub(1) {
+            let hash = hash_bigram(&s_bytes[i..i + 2]);
             let p = HashAndPos { hash, pos: i };
             if st.len() > 1 && i - st.front().unwrap().pos + 3 >= ngram_build_options.max_ngram_size
             {
@@ -123,7 +134,7 @@ mod tests {
 
     #[test]
     fn test_build_ngrams() {
-        let input = "hello world, this is a test of ngram indexing";
+        let input = "hello world";
         let mut ngrams = Vec::new();
 
         NgramBuilder::build_ngrams(input, |ngram| {
@@ -131,22 +142,18 @@ mod tests {
         });
 
         println!("Generated ngrams: {:?}", ngrams);
-
-        assert!(!ngrams.is_empty(), "Should generate at least one ngram");
-
-        for ngram in &ngrams {
-            assert!(
-                input.contains(ngram),
-                "Ngram '{}' should be a substring of '{}'",
-                ngram,
-                input
-            );
-        }
+        assert_eq!(
+            ngrams,
+            vec![
+                "hel", "ell", "llo", "lo ", "o w", "lo w", " wo", "lo wo", "wor", "orl", "worl",
+                "rld"
+            ]
+        );
     }
 
     #[test]
     fn test_build_covering_ngrams() {
-        let input = "hello world, this is a test of ngram indexing";
+        let input = "hello world";
         let mut ngrams = Vec::new();
 
         NgramBuilder::build_covering_ngrams(
@@ -158,16 +165,6 @@ mod tests {
         );
 
         println!("Generated covering ngrams: {:?}", ngrams);
-
-        assert!(!ngrams.is_empty(), "Should generate at least one ngram");
-
-        for ngram in &ngrams {
-            assert!(
-                input.contains(ngram),
-                "Ngram '{}' should be a substring of '{}'",
-                ngram,
-                input
-            );
-        }
+        assert_eq!(ngrams, vec!["hel", "ell", "llo", "rld", "worl", "lo wo"]);
     }
 }
