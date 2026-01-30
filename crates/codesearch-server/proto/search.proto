@@ -1,0 +1,96 @@
+syntax = "proto3";
+
+package codesearch.v1;
+
+// Code search service
+service CodeSearch {
+  // Search for code matching a query
+  rpc Search(SearchRequest) returns (SearchResponse);
+
+  // Stream search results as they're found
+  rpc SearchStream(SearchRequest) returns (stream SearchResult);
+
+  // Get file content with optional highlighting
+  rpc GetFile(GetFileRequest) returns (GetFileResponse);
+
+  // Index a path
+  rpc IndexPath(IndexPathRequest) returns (IndexPathResponse);
+
+  // Get index status
+  rpc GetIndexStatus(GetIndexStatusRequest) returns (IndexStatus);
+}
+
+message SearchRequest {
+  string query = 1;
+  SearchOptions options = 2;
+}
+
+message SearchOptions {
+  uint32 max_results = 1;
+  repeated string include_paths = 2;
+  repeated string exclude_paths = 3;
+  repeated string languages = 4;
+  bool case_sensitive = 5;
+  bool regex = 6;
+}
+
+message SearchResponse {
+  repeated SearchResult results = 1;
+  uint64 total_matches = 2;
+  uint64 search_time_ms = 3;
+  bool truncated = 4;
+}
+
+message SearchResult {
+  string file_path = 1;
+  repeated Match matches = 2;
+  float score = 3;
+  string language = 4;
+}
+
+message Match {
+  uint32 line = 1;
+  uint32 column = 2;
+  string content = 3;
+  repeated Highlight highlights = 4;
+}
+
+message Highlight {
+  uint32 start = 1;
+  uint32 end = 2;
+}
+
+message GetFileRequest {
+  string path = 1;
+  optional string query = 2;  // For highlighting matches
+}
+
+message GetFileResponse {
+  string path = 1;
+  string content = 2;
+  string language = 3;
+  repeated Match matches = 4;  // If query was provided
+}
+
+message IndexPathRequest {
+  string path = 1;
+  bool recursive = 2;
+}
+
+message IndexPathResponse {
+  uint64 files_indexed = 1;
+  uint64 files_unchanged = 2;
+  uint64 files_skipped = 3;
+  uint64 errors = 4;
+  uint64 duration_ms = 5;
+}
+
+message GetIndexStatusRequest {}
+
+message IndexStatus {
+  uint64 total_files = 1;
+  uint64 total_ngrams = 2;
+  uint32 segment_count = 3;
+  uint64 index_size_bytes = 4;
+  string last_updated = 5;
+}

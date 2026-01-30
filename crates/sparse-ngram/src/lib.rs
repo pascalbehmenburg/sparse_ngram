@@ -1,4 +1,3 @@
-use crc_fast::Digest;
 use std::collections::VecDeque;
 
 const DEFAULT_MAX_NGRAM_SIZE: usize = 16;
@@ -20,8 +19,9 @@ pub trait SparseNgramBuilder {
     ) -> ();
 }
 
+#[derive(Debug, Clone, Copy)]
 pub struct NgramBuilderOptions {
-    max_ngram_size: usize,
+    pub max_ngram_size: usize,
 }
 
 impl Default for NgramBuilderOptions {
@@ -47,6 +47,7 @@ pub fn hash_bigram(bytes: &[u8]) -> u32 {
     (a.wrapping_add(!a >> 47)) as u32
 }
 
+#[derive(Default)]
 pub struct NgramBuilder;
 
 impl SparseNgramBuilder for NgramBuilder {

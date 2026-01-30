@@ -1,1 +1,16 @@
 /target
+Cargo.lock
+
+# Generated protobuf code (can be regenerated from proto files)
+crates/codesearch-server/src/generated/*.rs
+!crates/codesearch-server/src/generated/mod.rs
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

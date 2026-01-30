@@ -1,0 +1,8 @@
+[package]
+name = "sparse-ngram"
+description = "Sparse N-gram algorithm for efficient text indexing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
